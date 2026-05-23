@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>上传检测 — FeeDetective</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f7fa; color: #333; }
+    nav { background: #1a1a2e; color: #fff; padding: 0 20px; display: flex; align-items: center; height: 56px; justify-content: space-between; }
+    nav .brand { font-size: 18px; font-weight: 700; text-decoration: none; color: #fff; }
+    nav .brand span { color: #f39c12; }
+    nav .nav-links { display: flex; gap: 20px; align-items: center; }
+    nav .nav-links a { color: #8899aa; text-decoration: none; font-size: 14px; }
+    nav .nav-links a:hover { color: #fff; }
+    .container { max-width: 720px; margin: 0 auto; padding: 40px 20px; }
+    h1 { font-size: 24px; color: #1a1a2e; margin-bottom: 8px; }
+    .subtitle { color: #888; font-size: 14px; margin-bottom: 32px; }
+    .card { background: #fff; border-radius: 12px; padding: 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .card h2 { font-size: 16px; color: #1a1a2e; margin-bottom: 16px; }
+    .upload-zone { border: 2px dashed #ddd; border-radius: 12px; padding: 48px 24px; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .upload-zone:hover, .upload-zone.dragover { border-color: #f39c12; background: #fffcf0; }
+    .upload-zone .icon { font-size: 48px; margin-bottom: 12px; }
+    .upload-zone p { color: #888; font-size: 14px; }
+    .upload-zone .hint { color: #aaa; font-size: 12px; margin-top: 8px; }
+    .upload-zone.has-file { border-color: #27ae60; background: #f0fff4; }
+    .upload-zone.has-file p { color: #27ae60; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; font-size: 14px; color: #555; margin-bottom: 8px; font-weight: 500; }
+    .radio-group { display: flex; gap: 16px; flex-wrap: wrap; }
+    .radio-group label { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; padding: 10px 16px; border: 1px solid #ddd; border-radius: 8px; transition: all 0.2s; }
+    .radio-group label:hover { border-color: #f39c12; }
+    .radio-group input:checked + span { color: #1a1a2e; font-weight: 600; }
+    .radio-group input:checked ~ label { border-color: #f39c12; background: #fffcf0; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 12px 24px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+    .btn-primary { background: #1a1a2e; color: #fff; }
+    .btn-primary:hover { background: #16213e; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary { background: #f5f7fa; color: #333; border: 1px solid #ddd; }
+    .btn-secondary:hover { background: #eee; }
+    .file-info { display: none; margin-top: 12px; padding: 12px; background: #f0fff4; border-radius: 8px; font-size: 14px; }
+    .file-info.show { display: flex; align-items: center; gap: 8px; }
+    .loading { display: none; text-align: center; padding: 40px; }
+    .loading.show { display: block; }
+    .loading .spinner { width: 40px; height: 40px; border: 3px solid #f0f0f0; border-top-color: #1a1a2e; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading p { color: #888; font-size: 14px; }
+    .result { display: none; }
+    .result.show { display: block; }
+    .result-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0; }
+    .result-item { text-align: center; padding: 16px; background: #f8f9fa; border-radius: 8px; }
+    .result-item .num { font-size: 24px; font-weight: 700; }
+    .result-item .lbl { font-size: 12px; color: #888; margin-top: 4px; }
+    .result-item.danger .num { color: #e74c3c; }
+    .result-item.warning .num { color: #f39c12; }
+    .result-item.success .num { color: #27ae60; }
+    .anomaly-item { padding: 12px; margin: 8px 0; border-radius: 8px; border-left: 3px solid; font-size: 14px; }
+    .anomaly-item.severity-high { background: #fff5f5; border-color: #e74c3c; }
+    .anomaly-item.severity-medium { background: #fffcf0; border-color: #f39c12; }
+    .anomaly-item.severity-low { background: #f0fff4; border-color: #27ae60; }
+    .anomaly-item .desc { font-weight: 500; margin-bottom: 4px; }
+    .anomaly-item .detail { color: #666; font-size: 13px; }
+    .back-link { display: inline-block; color: #888; text-decoration: none; font-size: 14px; margin-top: 16px; }
+    .back-link:hover { color: #1a1a2e; }
+    .toast { position: fixed; top: 20px; right: 20px; background: #1a1a2e; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: 14px; display: none; z-index: 100; }
+    #file-input { display: none; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/dashboard" class="brand">Fee<span>Detective</span></a>
+    <div class="nav-links">
+      <a href="/upload">上传检测</a>
+      <a href="/dashboard">历史报告</a>
+      <a href="#" onclick="doLogout()">退出</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1>📤 上传费用报告</h1>
+    <p class="subtitle">上传亚马逊费用报告或涉税报告（CSV或Excel格式），AI自动检测异常</p>
+
+    <!-- Upload form -->
+    <div class="card" id="upload-card">
+      <h2>选择报告类型</h2>
+      <div class="form-group">
+        <div class="radio-group">
+          <label onclick="event.stopPropagation()">
+            <input type="radio" name="fileType" value="fee_report" checked>
+            <span>📋 费用报告</span>
+          </label>
+          <label onclick="event.stopPropagation()">
+            <input type="radio" name="fileType" value="tax_report">
+            <span>📑 涉税报告</span>
+          </label>
+          <label onclick="event.stopPropagation()">
+            <input type="radio" name="fileType" value="auto">
+            <span>🤖 自动识别</span>
+          </label>
+        </div>
+      </div>
+
+      <h2 style="margin-top:24px;">上传文件</h2>
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div class="icon" id="upload-icon">📂</div>
+        <p id="upload-text">点击选择文件或拖拽到此处</p>
+        <p class="hint">支持 CSV、XLSX、XLS 格式（最大 10MB）</p>
+      </div>
+      <div class="file-info" id="file-info">
+        <span>📄</span>
+        <span id="file-name"></span>
+      </div>
+      <input type="file" id="file-input" accept=".csv,.xlsx,.xls" onchange="handleFile(this.files[0])">
+
+      <button class="btn btn-primary" id="analyze-btn" onclick="analyze()" disabled style="margin-top:20px;width:100%;">
+        🔍 开始分析
+      </button>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>正在分析费用数据...</p>
+      <p style="font-size:13px;color:#aaa;margin-top:8px;">自动检测异常扣费、缺失项目和税务差异</p>
+    </div>
+
+    <!-- Result -->
+    <div class="result" id="result">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h2 style="font-size:18px;">📊 检测结果</h2>
+        <a href="/dashboard" class="btn btn-secondary btn-sm">查看所有报告</a>
+      </div>
+
+      <div class="result-summary" id="result-summary"></div>
+
+      <div class="card">
+        <h2>异常明细</h2>
+        <div id="anomaly-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>💡 建议操作</h2>
+        <div id="recommendations"></div>
+      </div>
+
+      <div style="text-align:center;margin-top:16px;">
+        <a href="/upload" class="btn btn-primary">继续检测</a>
+        <a href="/dashboard" class="btn btn-secondary" style="margin-left:8px;">返回仪表盘</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let selectedFile = null;
+
+    // Drag and drop
+    const dropZone = document.getElementById('drop-zone');
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); });
+
+    function handleFile(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['csv', 'xlsx', 'xls'].includes(ext)) { toast('请选择 CSV 或 Excel 文件'); return; }
+      selectedFile = file;
+      document.getElementById('upload-text').textContent = file.name;
+      document.getElementById('upload-icon').textContent = '✅';
+      document.getElementById('drop-zone').classList.add('has-file');
+      document.getElementById('file-info').classList.add('show');
+      document.getElementById('file-name').textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      document.getElementById('analyze-btn').disabled = false;
+    }
+
+    async function analyze() {
+      if (!selectedFile) return;
+
+      const btn = document.getElementById('analyze-btn');
+      btn.disabled = true;
+      btn.textContent = '分析中...';
+
+      document.getElementById('upload-card').style.display = 'none';
+      document.getElementById('loading').classList.add('show');
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      const fileType = document.querySelector('input[name="fileType"]:checked').value;
+      formData.append('fileType', fileType);
+
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', body: formData });
+        const data = await res.json();
+        document.getElementById('loading').classList.remove('show');
+
+        if (!res.ok) { toast(data.error || '分析失败'); document.getElementById('upload-card').style.display = 'block'; btn.disabled = false; btn.textContent = '🔍 开始分析'; return; }
+
+        showResult(data.summary);
+      } catch (err) {
+        document.getElementById('loading').classList.remove('show');
+        document.getElementById('upload-card').style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = '🔍 开始分析';
+        toast('网络错误');
+      }
+    }
+
+    function showResult(summary) {
+      document.getElementById('result').classList.add('show');
+
+      const riskClass = summary.riskLevel === 'high' ? 'danger' : summary.riskLevel === 'medium' ? 'warning' : 'success';
+
+      document.getElementById('result-summary').innerHTML = `
+        <div class="result-item ${riskClass}">
+          <div class="num">${summary.anomalyCount}</div>
+          <div class="lbl">异常项</div>
+        </div>
+        <div class="result-item ${riskClass}">
+          <div class="num">¥${summary.discrepancy.toLocaleString()}</div>
+          <div class="lbl">差异金额 (¥)</div>
+        </div>
+        <div class="result-item">
+          <div class="num">¥${summary.totalFees.toLocaleString()}</div>
+          <div class="lbl">实际费用</div>
+        </div>
+        <div class="result-item ${riskClass}">
+          <div class="num">${summary.riskLevel === 'high' ? '🔴' : summary.riskLevel === 'medium' ? '🟡' : '🟢'}</div>
+          <div class="lbl">风险等级</div>
+        </div>
+      `;
+
+      // Anomalies
+      const anomalyContainer = document.getElementById('anomaly-list');
+      if (summary.anomalies.length === 0) {
+        anomalyContainer.innerHTML = '<p style="color:#27ae60;font-size:15px;">✅ 未检测到明显费用异常</p>';
+      } else {
+        anomalyContainer.innerHTML = summary.anomalies.map(a => `
+          <div class="anomaly-item severity-${a.severity}">
+            <div class="desc">${a.severity === 'high' ? '🔴 ' : a.severity === 'medium' ? '🟡 ' : '🟢 '}${a.description}</div>
+            <div class="detail">${a.detail || ''}</div>
+            ${a.suggestedAction ? `<div class="detail" style="color:#1a1a2e;margin-top:4px;">👉 ${a.suggestedAction}</div>` : ''}
+          </div>
+        `).join('');
+      }
+
+      // Recommendations
+      const recContainer = document.getElementById('recommendations');
+      if (summary.recommendations && summary.recommendations.length > 0) {
+        recContainer.innerHTML = summary.recommendations.map(r => `
+          <div style="padding:12px;margin:8px 0;background:#f8f9fa;border-radius:8px;border-left:3px solid ${r.priority === 'high' ? '#e74c3c' : '#f39c12'};">
+            <p style="font-weight:600;font-size:14px;">${r.priority === 'high' ? '🔴 ' : '🟡 '}${r.action}</p>
+            <p style="font-size:13px;color:#666;margin-top:4px;">${r.detail}</p>
+          </div>
+        `).join('');
+      } else {
+        recContainer.innerHTML = '<p style="color:#888;">无建议</p>';
+      }
+    }
+
+    async function doLogout() {
+      await fetch('/auth/logout', { method: 'POST' });
+      window.location.href = '/';
+    }
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 3000);
+    }
+  </script>
+</body>
+</html>

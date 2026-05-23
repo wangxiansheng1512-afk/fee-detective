@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>检测报告 — FeeDetective</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f7fa; color: #333; }
+    nav { background: #1a1a2e; color: #fff; padding: 0 20px; display: flex; align-items: center; height: 56px; justify-content: space-between; }
+    nav .brand { font-size: 18px; font-weight: 700; text-decoration: none; color: #fff; }
+    nav .brand span { color: #f39c12; }
+    nav .nav-links { display: flex; gap: 20px; align-items: center; }
+    nav .nav-links a { color: #8899aa; text-decoration: none; font-size: 14px; }
+    nav .nav-links a:hover { color: #fff; }
+    .container { max-width: 860px; margin: 0 auto; padding: 24px 20px; }
+    .loading { text-align: center; padding: 80px 20px; }
+    .loading .spinner { width: 40px; height: 40px; border: 3px solid #f0f0f0; border-top-color: #1a1a2e; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading p { color: #888; }
+    .header { margin-bottom: 24px; }
+    .header h1 { font-size: 22px; color: #1a1a2e; }
+    .header .meta { color: #888; font-size: 13px; margin-top: 4px; }
+    .header .actions { margin-top: 12px; display: flex; gap: 8px; }
+    .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .card h2 { font-size: 16px; color: #1a1a2e; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+    .stat-item { text-align: center; padding: 16px; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .stat-item .value { font-size: 22px; font-weight: 700; }
+    .stat-item .label { font-size: 12px; color: #888; margin-top: 4px; }
+    .stat-item.danger .value { color: #e74c3c; }
+    .stat-item.warning .value { color: #f39c12; }
+    .stat-item.success .value { color: #27ae60; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    .badge-high { background: #fce8e8; color: #c0392b; }
+    .badge-medium { background: #fef3cd; color: #856404; }
+    .badge-low { background: #d4edda; color: #155724; }
+    .anomaly-item { padding: 16px; margin: 8px 0; border-radius: 8px; border-left: 3px solid; }
+    .anomaly-item.severity-high { background: #fff5f5; border-color: #e74c3c; }
+    .anomaly-item.severity-medium { background: #fffcf0; border-color: #f39c12; }
+    .anomaly-item.severity-low { background: #f0fff4; border-color: #27ae60; }
+    .anomaly-item .desc { font-weight: 600; font-size: 15px; }
+    .anomaly-item .detail { color: #666; font-size: 14px; margin-top: 6px; line-height: 1.5; }
+    .anomaly-item .action { color: #1a1a2e; font-size: 13px; margin-top: 8px; padding: 8px; background: rgba(0,0,0,0.03); border-radius: 4px; }
+    .rec-item { padding: 14px; margin: 8px 0; border-radius: 8px; background: #f8f9fa; }
+    .rec-item .action { font-weight: 600; font-size: 14px; }
+    .rec-item .detail { color: #666; font-size: 13px; margin-top: 4px; line-height: 1.5; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; border: none; transition: all 0.2s; }
+    .btn-primary { background: #1a1a2e; color: #fff; }
+    .btn-primary:hover { background: #16213e; }
+    .btn-secondary { background: #f5f7fa; color: #333; border: 1px solid #ddd; }
+    .btn-secondary:hover { background: #eee; }
+    .btn-danger { background: #e74c3c; color: #fff; }
+    .not-found { text-align: center; padding: 80px 20px; }
+    .not-found .icon { font-size: 64px; margin-bottom: 16px; }
+    .not-found p { color: #888; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/dashboard" class="brand">Fee<span>Detective</span></a>
+    <div class="nav-links">
+      <a href="/upload">上传检测</a>
+      <a href="/dashboard">历史报告</a>
+      <a href="#" onclick="doLogout()">退出</a>
+    </div>
+  </nav>
+
+  <div class="container" id="app">
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>加载报告...</p>
+    </div>
+  </div>
+
+  <script>
+    async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id');
+      if (!id) { showNotFound(); return; }
+
+      try {
+        const res = await fetch(`/api/reports/${id}`);
+        if (!res.ok) { showNotFound(); return; }
+        const data = await res.json();
+        renderReport(data.report);
+      } catch { showNotFound(); }
+    }
+
+    function renderReport(report) {
+      document.getElementById('loading').style.display = 'none';
+
+      const riskLabels = { high: '高危', medium: '中危', low: '低危' };
+      const riskClass = report.risk_level === 'high' ? 'danger' : report.risk_level === 'medium' ? 'warning' : 'success';
+      const anomalies = report.anomalies || [];
+      const analysis = report.analysis || {};
+
+      document.getElementById('app').innerHTML = `
+        <div class="header">
+          <h1>📊 ${report.title || '费用检测报告'}</h1>
+          <div class="meta">${report.created_at || ''} | ${report.file_type || ''}</div>
+          <div class="actions">
+            <a href="/api/reports/${report.id}/download" class="btn btn-primary">📥 下载报告</a>
+            <a href="/upload" class="btn btn-secondary">🔄 新检测</a>
+            <a href="/dashboard" class="btn btn-secondary">← 返回</a>
+          </div>
+        </div>
+
+        <div class="summary-cards">
+          <div class="stat-item ${riskClass}">
+            <div class="value">${anomalies.length}</div>
+            <div class="label">异常项</div>
+          </div>
+          <div class="stat-item ${riskClass}">
+            <div class="value">¥${(report.discrepancy || 0).toLocaleString()}</div>
+            <div class="label">差异金额</div>
+          </div>
+          <div class="stat-item">
+            <div class="value">¥${(report.total_fees || 0).toLocaleString()}</div>
+            <div class="label">实际费用</div>
+          </div>
+          <div class="stat-item ${riskClass}">
+            <div class="value"><span class="badge badge-${report.risk_level}">${riskLabels[report.risk_level] || report.risk_level}</span></div>
+            <div class="label">风险等级</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📋 异常明细 (${anomalies.length})</h2>
+          ${anomalies.length === 0 ? '<p style="color:#27ae60;font-size:15px;">✅ 未检测到明显异常</p>' :
+            anomalies.map(a => `
+              <div class="anomaly-item severity-${a.severity}">
+                <div class="desc">${a.severity === 'high' ? '🔴 ' : a.severity === 'medium' ? '🟡 ' : '🟢 '}${a.description}</div>
+                <div class="detail">${a.detail || ''}</div>
+                ${a.suggested_action ? `<div class="action">👉 ${a.suggested_action}</div>` : ''}
+              </div>
+            `).join('')}
+        </div>
+
+        ${analysis.recommendations ? `
+        <div class="card">
+          <h2>💡 建议操作</h2>
+          ${analysis.recommendations.map(r => `
+            <div class="rec-item">
+              <div class="action">${r.priority === 'high' ? '🔴 ' : r.priority === 'medium' ? '🟡 ' : '🟢 '}${r.action}</div>
+              <div class="detail">${r.detail}</div>
+            </div>
+          `).join('')}
+        </div>` : ''}
+
+        <div style="text-align:center;padding:20px;color:#aaa;font-size:12px;">
+          <p>FeeDetective — 帮助跨境卖家发现亚马逊费用异常</p>
+          <p style="margin-top:4px;">本报告仅供参考，建议在专业会计师指导下处理税务事宜</p>
+        </div>
+      `;
+    }
+
+    function showNotFound() {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('app').innerHTML = `
+        <div class="not-found">
+          <div class="icon">🔍</div>
+          <p>报告未找到或已删除</p>
+          <a href="/dashboard" class="btn btn-primary" style="margin-top:16px;">返回仪表盘</a>
+        </div>
+      `;
+    }
+
+    async function doLogout() {
+      await fetch('/auth/logout', { method: 'POST' });
+      window.location.href = '/';
+    }
+
+    init();
+  </script>
+</body>
+</html>

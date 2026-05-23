@@ -1,0 +1,25 @@
+{
+  "name": "fee-detective",
+  "version": "1.0.0",
+  "description": "亚马逊费用/税务异常检测工具 — 自动发现多收的费用和报税数据差异",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "csv-parse": "^5.5.0",
+    "dotenv": "^17.4.2",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.1.1",
+    "openai": "^4.70.0",
+    "resend": "^4.0.0",
+    "sql.js": "^1.11.0",
+    "xlsx": "^0.18.5"
+  }
+}

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>仪表盘 — FeeDetective</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f7fa; color: #333; }
+    nav { background: #1a1a2e; color: #fff; padding: 0 20px; display: flex; align-items: center; height: 56px; justify-content: space-between; }
+    nav .brand { font-size: 18px; font-weight: 700; text-decoration: none; color: #fff; }
+    nav .brand span { color: #f39c12; }
+    nav .nav-links { display: flex; gap: 20px; align-items: center; }
+    nav .nav-links a { color: #8899aa; text-decoration: none; font-size: 14px; transition: color 0.2s; }
+    nav .nav-links a:hover { color: #fff; }
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px 20px; }
+    .welcome { margin-bottom: 24px; }
+    .welcome h1 { font-size: 22px; color: #1a1a2e; }
+    .welcome p { color: #888; margin-top: 4px; font-size: 14px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .stat-card .value { font-size: 28px; font-weight: 700; color: #1a1a2e; }
+    .stat-card .label { font-size: 13px; color: #888; margin-top: 4px; }
+    .stat-card .value.danger { color: #e74c3c; }
+    .stat-card .value.warning { color: #f39c12; }
+    .alert-badge { background: #e74c3c; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 10px; margin-left: 4px; }
+    .section { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .section h2 { font-size: 16px; color: #1a1a2e; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; border: none; transition: all 0.2s; }
+    .btn-primary { background: #1a1a2e; color: #fff; }
+    .btn-primary:hover { background: #16213e; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+    .btn-outline { background: transparent; border: 1px solid #ddd; color: #666; }
+    .btn-outline:hover { border-color: #1a1a2e; color: #1a1a2e; }
+    .btn-danger { background: #e74c3c; color: #fff; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+    th { color: #888; font-weight: 500; font-size: 12px; }
+    tr:hover td { background: #fafafa; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+    .badge-high { background: #fce8e8; color: #c0392b; }
+    .badge-medium { background: #fef3cd; color: #856404; }
+    .badge-low { background: #d4edda; color: #155724; }
+    .empty-state { text-align: center; padding: 40px 20px; color: #888; }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 15px; }
+    .report-link { color: #1a1a2e; text-decoration: none; font-weight: 500; }
+    .report-link:hover { color: #f39c12; }
+    .toast { position: fixed; top: 20px; right: 20px; background: #1a1a2e; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: 14px; display: none; z-index: 100; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/dashboard" class="brand">Fee<span>Detective</span></a>
+    <div class="nav-links">
+      <a href="/upload">上传检测</a>
+      <a href="/dashboard">历史报告</a>
+      <a href="#" id="logout-link" onclick="doLogout()">退出</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="welcome">
+      <h1 id="welcome-msg">加载中...</h1>
+      <p>亚马逊费用异常检测仪表盘</p>
+    </div>
+
+    <div class="stats-grid" id="stats-container">
+      <div class="stat-card"><div class="value" id="stat-reports">-</div><div class="label">检测报告</div></div>
+      <div class="stat-card"><div class="value" id="stat-anomalies">-</div><div class="label">发现异常</div></div>
+      <div class="stat-card"><div class="value danger" id="stat-high-risk">-</div><div class="label">高危报告</div></div>
+      <div class="stat-card"><div class="value warning" id="stat-discrepancy">-</div><div class="label">差异金额 (¥)</div></div>
+    </div>
+
+    <div class="section">
+      <h2>
+        <span>📋 检测报告</span>
+        <a href="/upload" class="btn btn-primary btn-sm">+ 新检测</a>
+      </h2>
+      <div id="reports-container">
+        <div class="empty-state">
+          <div class="icon">📊</div>
+          <p>还没有检测报告</p>
+          <p style="font-size:13px;margin-top:8px;">上传你的第一份亚马逊费用报告开始检测</p>
+          <a href="/upload" class="btn btn-primary" style="margin-top:16px;">上传检测</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>🔔 预警通知</h2>
+      <div id="alerts-container">
+        <div class="empty-state"><p style="font-size:14px;">暂无预警</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    async function init() {
+      try {
+        // Check auth
+        const me = await fetch('/auth/me').then(r => r.json());
+        if (!me.user) { window.location.href = '/login'; return; }
+
+        document.getElementById('welcome-msg').textContent = `你好, ${me.user.name || me.user.email} 👋`;
+
+        // Load stats
+        const stats = await fetch('/api/stats').then(r => r.json());
+        document.getElementById('stat-reports').textContent = stats.reportCount || 0;
+        document.getElementById('stat-anomalies').textContent = stats.anomalyCount || 0;
+        document.getElementById('stat-high-risk').textContent = stats.highRiskCount || 0;
+        document.getElementById('stat-discrepancy').textContent = '¥' + ((stats.totalDiscrepancy || 0).toLocaleString());
+
+        // Load reports
+        const reportsRes = await fetch('/api/reports').then(r => r.json());
+        renderReports(reportsRes.reports || []);
+
+        // Load alerts
+        const alertsRes = await fetch('/api/alerts').then(r => r.json());
+        renderAlerts(alertsRes.alerts || []);
+
+        // Update alert badge on nav if unread
+        if (stats.unreadAlerts > 0) {
+          document.title = `(${stats.unreadAlerts}) FeeDetective`;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderReports(reports) {
+      const container = document.getElementById('reports-container');
+      if (reports.length === 0) return;
+
+      const riskLabels = { high: '高危', medium: '中危', low: '低危' };
+      const typeLabels = { tax_report: '税务报告', fee_report: '费用报告', summary_report: '汇总报告', transaction_report: '交易报告' };
+
+      let html = `<table>
+        <thead><tr><th>文件</th><th>类型</th><th>异常数</th><th>差异金额</th><th>风险</th><th>日期</th><th></th></tr></thead><tbody>`;
+
+      for (const r of reports) {
+        html += `<tr>
+          <td><a href="/report?id=${r.id}" class="report-link">${r.title || '未命名'}</a></td>
+          <td>${typeLabels[r.file_type] || r.file_type}</td>
+          <td>${r.anomaly_count || 0}</td>
+          <td>¥${(r.discrepancy || 0).toLocaleString()}</td>
+          <td><span class="badge badge-${r.risk_level}">${riskLabels[r.risk_level] || r.risk_level}</span></td>
+          <td style="color:#888;font-size:13px;">${r.created_at ? r.created_at.slice(0, 10) : ''}</td>
+          <td><a href="/report?id=${r.id}" class="btn btn-outline btn-sm">查看</a></td>
+        </tr>`;
+      }
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    function renderAlerts(alerts) {
+      const container = document.getElementById('alerts-container');
+      if (alerts.length === 0) return;
+      container.innerHTML = alerts.slice(0, 5).map(a => `
+        <div style="padding:12px;border-left:3px solid ${a.read ? '#ddd' : '#f39c12'};margin-bottom:8px;background:#fafafa;border-radius:4px;">
+          <p style="font-size:14px;font-weight:500;">${a.title}</p>
+          <p style="font-size:13px;color:#888;margin-top:4px;">${a.message || ''}</p>
+          <p style="font-size:12px;color:#aaa;margin-top:4px;">${a.created_at || ''}</p>
+        </div>
+      `).join('');
+    }
+
+    async function doLogout() {
+      await fetch('/auth/logout', { method: 'POST' });
+      window.location.href = '/';
+    }
+
+    init();
+  </script>
+</body>
+</html>
